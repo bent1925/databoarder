@@ -83,6 +83,20 @@ def test_an_xls_that_is_really_tab_separated_text_is_read_as_text(tmp_path):
     assert (found[0].delimiter, found[0].header_row, found[0].columns, found[0].rows) == ("\t", 1, ["id", "spend"], 2)
 
 
+@pytest.mark.parametrize("name", ["keys.csv", "keys.xls"])
+def test_text_starting_with_a_column_named_pk_is_not_taken_for_a_zip(tmp_path, name):
+    path = tmp_path / name
+    path.write_text("PK,spend\n1,5\n2,7\n")
+    assert file_kind(path) == "text"
+    found = inspect_file(path)
+    assert (found[0].columns, found[0].rows) == (["PK", "spend"], 2)
+
+
+def test_science_still_explains_a_text_file_with_an_excel_name_that_starts_with_pk():
+    out = client.post("/api/science/upload", files={"file": ("keys.xlsx", b"PK,spend\n1,5\n2,7\n", "text/plain")})
+    assert out.status_code == 400 and "isn't really an Excel workbook" in out.json()["detail"]
+
+
 def test_excels_unicode_text_export_is_read(tmp_path):
     path = tmp_path / "export.txt"
     path.write_bytes("id\tname\n001\tZoë\n002\tJosé\n".encode("utf-16"))

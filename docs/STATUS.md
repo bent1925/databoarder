@@ -19,7 +19,7 @@ The full plan is in [plans/data-ingestion.md](plans/data-ingestion.md).
   "Unicode Text". The reader is picked from the file's contents, so an `.xls` that's really tab-separated text is read
   as text. An Excel file dropped on step 1 opens "Put them together" (which finds title and total rows) instead of
   being refused. `.xlsx` is still read by openpyxl exactly as before, so earlier reports reproduce unchanged. Test
-  workbooks saved by Excel in each format are in `tests/fixtures/excel/`. 443 tests pass, 14 of them browser tests.
+  workbooks saved by Excel in each format are in `tests/fixtures/excel/`. 446 tests pass, 14 of them browser tests.
 - **Science mode (merged to `main` in PR #14, 2026-11-27, after two rounds of Codex review).** Ben asked to try a mode for
   scientific analysis, with a more scientific but still playful style and the analyses GraphPad Prism offers. It's a
   separate page at `/science` with a lab-notebook look. The campaign screens are unchanged apart from a link.

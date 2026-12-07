@@ -121,7 +121,7 @@ WORKBOOK_TYPES = {".xlsx": "application/vnd.openxmlformats-officedocument.spread
 
 def _is_workbook(raw: bytes) -> bool:
     """A zip-based workbook (.xlsx, .xlsm, .xlsb, .ods) or an old-style one (.xls)."""
-    return raw[:2] == b"PK" or raw[:4] == b"\xd0\xcf\x11\xe0"
+    return raw.startswith((b"PK\x03\x04", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"))   # full signatures: text can start "PK"
 
 
 def _safe_name(name: str, ext: str = ".csv") -> str:

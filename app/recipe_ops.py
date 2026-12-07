@@ -43,6 +43,8 @@ def _read_csv_rows(path, delimiter):
     raise RecipeError(f"Couldn't read the text in {Path(path).name}. Try saving it again as a UTF-8 CSV.")
 
 
+ZIP_SIGNATURE = b"PK\x03\x04"                     # .xlsx, .xlsm, .xlsb, .ods
+OLE_SIGNATURE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"   # old .xls, or a workbook locked with a password
 EXCEL_SUFFIXES = (".xlsx", ".xlsm", ".xltx", ".xltm", ".xls", ".xlsb", ".ods")
 TEXT_SUFFIXES = (".csv", ".tsv", ".txt")
 SUPPORTED_TYPES = "Add an Excel file (.xlsx, .xls, .xlsb, .xlsm or .ods) or a .csv, .tsv or .txt file."
@@ -58,7 +60,7 @@ def file_kind(path):
     path = Path(path)
     with open(path, "rb") as handle:
         head = handle.read(4096)
-    if head.startswith(b"PK"):
+    if head.startswith(ZIP_SIGNATURE):                # not just "PK": a CSV can start with a column named PK
         try:
             with zipfile.ZipFile(path) as archive:
                 names = set(archive.namelist())
@@ -69,7 +71,7 @@ def file_kind(path):
         if "xl/workbook.bin" in names or "content.xml" in names:
             return "calamine"
         raise RecipeError(f"{path.name} is a zip file, not a spreadsheet. Unzip it and add the files inside.")
-    if head.startswith(b"\xd0\xcf\x11\xe0"):          # old .xls, or a newer workbook locked with a password
+    if head.startswith(OLE_SIGNATURE):          # old .xls, or a newer workbook locked with a password
         return "calamine"
     if head.startswith((b"\xff\xfe", b"\xfe\xff")):    # Excel's "Unicode Text": tab-separated, UTF-16
         return "text"
