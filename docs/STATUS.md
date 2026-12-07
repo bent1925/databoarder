@@ -10,6 +10,9 @@ The full plan is in [plans/data-ingestion.md](plans/data-ingestion.md).
 - **Keep [README.md](../README.md) up to date.** Whenever a change is merged to `main`, check whether the README
   still describes the app correctly. If it doesn't, fix it in the same PR, or in a follow-up straight after.
   (Asked for 2026-11-14, when the README had fallen behind.)
+- **Log every major change in the README's "What's changed" list,** newest first: the date, what changed in a line
+  or two, and the PR link. Do it in the same PR as the change. Status-only PRs don't need a line. (Asked for
+  2026-12-07, for easy visibility into all changes.)
 
 ## Right now
 
