@@ -1,6 +1,7 @@
 """Science mode: turns an Excel workbook into one tidy table, following a plan of exact cell positions.
 
-This file is copied word for word into reproduction scripts, so it only imports openpyxl and pandas. All the
+This file is copied word for word into reproduction scripts, so it only imports openpyxl and pandas (and
+python-calamine, only for old .xls, binary .xlsb and OpenDocument .ods files). All the
 guessing happens elsewhere (app/science/workbook.py) and ends up in the plan, which the person confirms. Here, the
 plan is simply carried out: read these cells, from these sheets, and label them like this.
 
@@ -11,7 +12,9 @@ Plan kinds:
 """
 from __future__ import annotations
 
+import datetime
 import io
+import zipfile
 
 import openpyxl
 import pandas as pd
@@ -29,9 +32,42 @@ def number(value):
         return None
 
 
+def _modern(raw: bytes) -> bool:
+    """An .xlsx or .xlsm workbook, which openpyxl reads directly."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            return "xl/workbook.xml" in archive.namelist()
+    except zipfile.BadZipFile:
+        return False
+
+
 def load(raw: bytes):
-    """Cached values, not formulas: what the spreadsheet shows."""
-    return openpyxl.load_workbook(io.BytesIO(raw), data_only=True, read_only=False)
+    """Cached values, not formulas: what the spreadsheet shows.
+
+    Old .xls, binary .xlsb and OpenDocument .ods workbooks are read with python-calamine and copied cell for cell,
+    each in its own place, into the same kind of workbook openpyxl gives for an .xlsx. Whole numbers and dates are
+    stored as an .xlsx would hold them, so the same workbook gives the same table whichever format it was saved in."""
+    if _modern(raw):
+        return openpyxl.load_workbook(io.BytesIO(raw), data_only=True, read_only=False)
+    from python_calamine import CalamineWorkbook, SheetTypeEnum
+    source = CalamineWorkbook.from_filelike(io.BytesIO(raw))
+    book = openpyxl.Workbook()
+    book.remove(book.active)
+    for about in source.sheets_metadata:
+        if about.typ != SheetTypeEnum.WorkSheet:
+            continue                                   # chart sheets hold no cells, as with openpyxl
+        ws = book.create_sheet(about.name)
+        rows = source.get_sheet_by_name(about.name).to_python(skip_empty_area=False)
+        for r, row in enumerate(rows, start=1):
+            for c, value in enumerate(row, start=1):
+                if value == "" or value is None:
+                    continue
+                if isinstance(value, float) and value.is_integer():
+                    value = int(value)
+                elif type(value) is datetime.date:
+                    value = datetime.datetime(value.year, value.month, value.day)
+                ws.cell(row=r, column=c, value=value)
+    return book
 
 
 def build_table(raw: bytes, plan: dict) -> pd.DataFrame:

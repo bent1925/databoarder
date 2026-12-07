@@ -223,11 +223,11 @@
 
   <section class="card" id="s1">
     <p class="title"><span class="ic y">📂</span> Step 1: Add the data you want to analyze</p>
-    <p class="how">Use a spreadsheet saved as a <b>CSV</b> file, with one row per person, order or day. We'll tidy obvious formatting problems and <b>tell you exactly what we changed</b>.</p>
+    <p class="how">Use an <b>Excel file</b> (any version, including .xls) or a <b>CSV</b> file, with one row per person, order or day. We'll tidy obvious formatting problems and <b>tell you exactly what we changed</b>.</p>
     <div id="drop" class="drop">
       <div class="big">📄</div>
-      <div>Drop a CSV here, or <button class="linkish" id="pick">browse</button></div>
-      <input type="file" id="file" accept=".csv,text/csv" class="hidden">
+      <div>Drop an Excel or CSV file here, or <button class="linkish" id="pick">browse</button></div>
+      <input type="file" id="file" accept=".csv,text/csv,.xlsx,.xlsm,.xltx,.xltm,.xls,.xlsb,.ods,.tsv,.txt" multiple class="hidden">
     </div>
     <div id="fileinfo" class="hidden"></div>
     <div class="row" id="trysample"><span class="muted">No file?</span> <button class="linkish" id="sample">🛒 A/B test sample</button> · <button class="linkish" id="sample2">📅 Before/after sample</button> · <button class="linkish" id="sample3">🗺️ Pilot vs holdout sample</button> · <button class="linkish" id="sample4">💳 People chose sample</button></div>
@@ -249,7 +249,7 @@
     <div id="cdrop" class="drop" style="margin-top:14px">
       <div class="big">🗂️</div>
       <div>Drop your files here, or <button class="linkish" id="cpick">browse</button></div>
-      <input type="file" id="cfile" accept=".csv,.xlsx" multiple class="hidden">
+      <input type="file" id="cfile" accept=".csv,.xlsx,.xlsm,.xltx,.xltm,.xls,.xlsb,.ods,.tsv,.txt" multiple class="hidden">
     </div>
     <div id="cfound"></div>
     <div id="cbody" class="hidden"></div>
@@ -263,7 +263,7 @@
     <div id="mdrop" class="drop">
       <div class="big">🗂️</div>
       <div>Drop your files here, or <button class="linkish" id="mpick">browse</button></div>
-      <input type="file" id="mfile" accept=".csv,.xlsx" multiple class="hidden">
+      <input type="file" id="mfile" accept=".csv,.xlsx,.xlsm,.xltx,.xltm,.xls,.xlsb,.ods,.tsv,.txt" multiple class="hidden">
     </div>
     <div id="mfound"></div>
     <div id="mbody" class="hidden">
@@ -362,10 +362,19 @@ function busy(btn, on, text) { btn.disabled = on; if (on) { btn.dataset.t = btn.
 /* ---------- 1 data ---------- */
 $("pick").onclick = () => $("file").click();
 $("drop").onclick = (e) => { if (e.target.id !== "pick") $("file").click(); };
-$("file").onchange = (e) => e.target.files[0] && upload(e.target.files[0]);
+// A plain CSV goes straight in. A workbook (header rows, notes and totals are common), or several files, opens
+// "Put them together", which finds the table in each sheet and shows how it was read before anything is used.
+const SPREADSHEET = /\.(xlsx|xlsm|xltx|xltm|xls|xlsb|ods|tsv|txt)$/i;
+function addData(files) {
+  if (!files.length) return;
+  if (files.length === 1 && !SPREADSHEET.test(files[0].name)) return upload(files[0]);
+  $("openmerge").click();
+  combineFiles(files);
+}
+$("file").onchange = (e) => addData([...e.target.files]);
 ["dragover", "dragenter"].forEach((t) => $("drop").addEventListener(t, (e) => { e.preventDefault(); $("drop").classList.add("over"); }));
 ["dragleave", "drop"].forEach((t) => $("drop").addEventListener(t, (e) => { e.preventDefault(); $("drop").classList.remove("over"); }));
-$("drop").addEventListener("drop", (e) => e.dataTransfer.files[0] && upload(e.dataTransfer.files[0]));
+$("drop").addEventListener("drop", (e) => addData([...e.dataTransfer.files]));
 const loadSample = (name) => async () => {
   const blob = await (await fetch("/static/" + name)).blob();
   upload(new File([blob], name, { type: "text/csv" }));

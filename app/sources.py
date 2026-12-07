@@ -12,13 +12,13 @@ import uuid
 from collections import OrderedDict
 from pathlib import Path, PurePosixPath
 
-from .recipe_ops import RecipeError
+from .recipe_ops import SUPPORTED_TYPES, EXCEL_SUFFIXES, TEXT_SUFFIXES, RecipeError
 
 MAX_FILES = 20
 MAX_SOURCE_BYTES = 100 * 1024 * 1024
 MAX_SOURCES = 10
 MAX_AGE_SECONDS = 6 * 60 * 60
-SUPPORTED_SUFFIXES = {".csv", ".xlsx"}
+SUPPORTED_SUFFIXES = set(EXCEL_SUFFIXES + TEXT_SUFFIXES)
 SNAPSHOT_FOLDER = "snapshots"
 
 
@@ -26,7 +26,7 @@ def clean_file_name(name: str) -> str:
     """Just the file's own name, with any folders removed, and only for file types the app can read."""
     base = PurePosixPath((name or "").replace("\\", "/")).name
     if PurePosixPath(base).suffix.lower() not in SUPPORTED_SUFFIXES:
-        raise RecipeError(f"{base or 'That file'} isn't a type this app can read. Save it as .csv or .xlsx and try again.")
+        raise RecipeError(f"{base or 'That file'} isn't a type this app can read. {SUPPORTED_TYPES}")
     return base
 
 

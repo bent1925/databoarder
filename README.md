@@ -11,7 +11,7 @@ In progress: AI suggestions for the combine screen's answers, and better ranking
 is one shared password, and uploads are kept in memory. Science mode for lab data (`/science`) is a first try, merged 2026-11-27. Details and next steps: [docs/STATUS.md](docs/STATUS.md).
 
 ## How it works, step by step
-1. **Add the data you want to analyze.** A CSV with one row per person, order or day. The app tidies obvious formatting problems and lists exactly what it changed. If you have several files or a messy Excel export, use **Put them together first** (see [Putting files together](#putting-files-together-appcombinepy)): add everything your analyst sent, check a few numbers about the finished table, and answer the few choices that change the answer. Nothing is used until you've confirmed them.
+1. **Add the data you want to analyze.** A CSV or an Excel file with one row per person, order or day. The app tidies obvious formatting problems and lists exactly what it changed. An Excel file, or several files, opens **Put them together first** (see [Putting files together](#putting-files-together-appcombinepy)): add everything your analyst sent, check a few numbers about the finished table, and answer the few choices that change the answer. Nothing is used until you've confirmed them.
 2. **How careful do you need to be?** The method is the same every time. Higher levels add more double-checks.
 3. **How did people end up with the change?** Random split, everyone from a date, some never got it, or they chose. This decides which comparison is fair and how strongly the answer can be worded.
 4. **What do you want to know?** Pick a ready-made question built from your own columns, or type one.
@@ -92,7 +92,7 @@ phase 1 of a question recommender: [docs/plans/recommender.md](docs/plans/recomm
 ## Science mode (`/science`, app/science/)
 A separate page for lab data, styled like a lab notebook. It's a first try at serving scientists who use GraphPad
 Prism. Paste cells, or upload a CSV laid out one column per group or one row per measurement, or upload an Excel workbook
-with one sheet per group (animals down the side, days across). Workbooks are read by fixed rules: blank sheets are
+(any format listed under [Excel files](#excel-files)) with one sheet per group (animals down the side, days across). Workbooks are read by fixed rules: blank sheets are
 ignored, and anything inferred (a missing day label, a misspelt group name) is listed for one click of confirmation
 before anything runs. Then pick a question
 (do groups differ, how do groups change over time, are categories related, do two measurements move together) and answer the design questions:
@@ -135,6 +135,15 @@ Each fix is a plain line of code that is also placed at the top of the downloada
 ## Putting files together (app/combine.py)
 For the messy files an analyst actually sends: several CSVs and Excel exports, with title rows, IDs written
 differently in each file, and one row per order instead of per person.
+
+### Excel files
+Every Excel format is read: `.xlsx`, `.xlsm`, templates, old `.xls`, binary `.xlsb`, and OpenDocument `.ods` (from
+LibreOffice, or Numbers' export). Tab-separated `.tsv` and `.txt` files work too, including Excel's UTF-16 "Unicode
+Text". The reader is chosen from what's inside the file, not its name, because exports are often misnamed: an `.xls`
+from a reporting tool that is really tab-separated text is read as text. Modern files are read with openpyxl; `.xls`,
+`.xlsb` and `.ods` with python-calamine, which gives the same cells (tested on one workbook saved in each
+format, in `tests/fixtures/excel/`). The reproduction script reads the original file the same way and lists both
+library versions. A web page or a password-protected workbook gets a message saying how to save a plain `.xlsx`.
 1. **Add every file at once,** with an optional "What do you want to find out?", which steers the suggestions and
    carries into the question screen.
 2. **Check the finished table** against a few numbers (how many people, how many got the campaign, and so on) and a

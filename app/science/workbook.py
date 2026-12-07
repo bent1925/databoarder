@@ -172,7 +172,9 @@ def propose(raw: bytes, options: Optional[dict] = None) -> dict:
     try:
         book = load(raw)
     except Exception:
-        raise WorkbookError("Couldn't open that as an Excel workbook. Check it opens in Excel, then save it as .xlsx again.")
+        raise WorkbookError("Couldn't open that as an Excel workbook. If Excel asks for a password when you open it, "
+                            "remove the password first. Otherwise open it in Excel, choose Save As, pick 'Excel "
+                            "Workbook (.xlsx)', and add the new file.")
     choice = {"labels": True, "values": False}.get(options.get("first_row"))
     sheets = [read_sheet(ws, choice) for ws in book.worksheets]
     found = [x.candidate for x in sheets if x.kind == "data" and x.candidate]

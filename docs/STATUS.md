@@ -3,7 +3,7 @@
 A running note of what we're working on, updated at the end of each work session.
 The full plan is in [plans/data-ingestion.md](plans/data-ingestion.md).
 
-**Last updated:** 2026-11-27
+**Last updated:** 2026-12-06
 
 ## How we work
 
@@ -13,6 +13,13 @@ The full plan is in [plans/data-ingestion.md](plans/data-ingestion.md).
 
 ## Right now
 
+- **Every Excel format is read (branch `excel-formats`, 2026-12-06).** Ben asked to make reading Excel files of all
+  formats easy. Both the campaign screens and science mode now read `.xlsx`, `.xlsm`, templates, old `.xls`, binary
+  `.xlsb` and OpenDocument `.ods` (new pinned dependency: python-calamine), plus `.tsv`/`.txt` and Excel's UTF-16
+  "Unicode Text". The reader is picked from the file's contents, so an `.xls` that's really tab-separated text is read
+  as text. An Excel file dropped on step 1 opens "Put them together" (which finds title and total rows) instead of
+  being refused. `.xlsx` is still read by openpyxl exactly as before, so earlier reports reproduce unchanged. Test
+  workbooks saved by Excel in each format are in `tests/fixtures/excel/`. 443 tests pass, 14 of them browser tests.
 - **Science mode (merged to `main` in PR #14, 2026-11-27, after two rounds of Codex review).** Ben asked to try a mode for
   scientific analysis, with a more scientific but still playful style and the analyses GraphPad Prism offers. It's a
   separate page at `/science` with a lab-notebook look. The campaign screens are unchanged apart from a link.

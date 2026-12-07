@@ -8,6 +8,7 @@ are only converted by a step that needs them. A recipe is plain data, and nothin
 """
 import csv
 import re
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -31,7 +32,9 @@ def _text(value):
 
 
 def _read_csv_rows(path, delimiter):
-    for encoding in ("utf-8-sig", "cp1252"):
+    with open(path, "rb") as handle:
+        utf16 = handle.read(2) in (b"\xff\xfe", b"\xfe\xff")
+    for encoding in ("utf-16",) if utf16 else ("utf-8-sig", "cp1252"):
         try:
             with open(path, newline="", encoding=encoding) as handle:
                 return list(csv.reader(handle, delimiter=delimiter))
@@ -40,21 +43,83 @@ def _read_csv_rows(path, delimiter):
     raise RecipeError(f"Couldn't read the text in {Path(path).name}. Try saving it again as a UTF-8 CSV.")
 
 
+EXCEL_SUFFIXES = (".xlsx", ".xlsm", ".xltx", ".xltm", ".xls", ".xlsb", ".ods")
+TEXT_SUFFIXES = (".csv", ".tsv", ".txt")
+SUPPORTED_TYPES = "Add an Excel file (.xlsx, .xls, .xlsb, .xlsm or .ods) or a .csv, .tsv or .txt file."
+_SAVE_AGAIN = "Open it in Excel, choose Save As, pick 'Excel Workbook (.xlsx)', and add the new file."
+
+
+def file_kind(path):
+    """How to read a file: 'openpyxl' or 'calamine' for a workbook, 'text' for comma- or tab-separated text.
+
+    Decided by what's inside, not the name, because exports are often misnamed: an '.xls' from a reporting tool is
+    usually tab-separated text. Modern Excel files are read with openpyxl. Old .xls, binary .xlsb and OpenDocument
+    .ods files are read with python-calamine, which gives the same cells for the same workbook."""
+    path = Path(path)
+    with open(path, "rb") as handle:
+        head = handle.read(4096)
+    if head.startswith(b"PK"):
+        try:
+            with zipfile.ZipFile(path) as archive:
+                names = set(archive.namelist())
+        except zipfile.BadZipFile:
+            raise RecipeError(f"{path.name} looks damaged or only partly downloaded. {_SAVE_AGAIN}")
+        if "xl/workbook.xml" in names:
+            return "openpyxl"
+        if "xl/workbook.bin" in names or "content.xml" in names:
+            return "calamine"
+        raise RecipeError(f"{path.name} is a zip file, not a spreadsheet. Unzip it and add the files inside.")
+    if head.startswith(b"\xd0\xcf\x11\xe0"):          # old .xls, or a newer workbook locked with a password
+        return "calamine"
+    if head.startswith((b"\xff\xfe", b"\xfe\xff")):    # Excel's "Unicode Text": tab-separated, UTF-16
+        return "text"
+    if head.lstrip(b"\xef\xbb\xbf \t\r\n").lower().startswith((b"<", b"{\\rtf")):
+        raise RecipeError(f"{path.name} is a web page or document with a spreadsheet name, so it can't be read "
+                          f"as a table. {_SAVE_AGAIN}")
+    if b"\x00" in head:
+        raise RecipeError(f"{path.name} isn't a spreadsheet or text file this app can read. {_SAVE_AGAIN}")
+    return "text"
+
+
+def is_workbook(path):
+    return file_kind(path) != "text"
+
+
+def sheet_names(path):
+    """A workbook's sheets, in order."""
+    path = Path(path)
+    try:
+        with pd.ExcelFile(path, engine=file_kind(path)) as workbook:
+            return list(workbook.sheet_names)
+    except RecipeError:
+        raise
+    except Exception:
+        raise RecipeError(_unreadable(path))
+
+
+def _unreadable(path):
+    return (f"Couldn't open {Path(path).name}. If Excel asks for a password when you open it, remove the password "
+            f"first. Otherwise: {_SAVE_AGAIN[0].lower()}{_SAVE_AGAIN[1:]}")
+
+
 def read_grid(path, sheet=None, delimiter=","):
     """A file's cells exactly as they are, as text, with every physical row kept."""
     path = Path(path)
-    suffix = path.suffix.lower()
-    if suffix == ".csv":
+    if path.suffix.lower() not in EXCEL_SUFFIXES + TEXT_SUFFIXES:
+        raise RecipeError(f"{path.name} isn't a type this app can read. {SUPPORTED_TYPES}")
+    kind = file_kind(path)
+    if kind == "text":
         rows = _read_csv_rows(path, delimiter)
         width = max((len(row) for row in rows), default=0)
         grid = pd.DataFrame([row + [""] * (width - len(row)) for row in rows], dtype=object)
-    elif suffix == ".xlsx":
-        try:
-            grid = pd.read_excel(path, sheet_name=0 if sheet is None else sheet, header=None, dtype=object)
-        except ValueError as error:
-            raise RecipeError(f"Couldn't find the sheet '{sheet}' in {path.name}. ({error})")
     else:
-        raise RecipeError(f"{path.name} isn't a type this app can read. Save it as .csv or .xlsx and try again.")
+        if sheet is not None and sheet not in sheet_names(path):
+            raise RecipeError(f"Couldn't find the sheet '{sheet}' in {path.name}.")
+        try:
+            grid = pd.read_excel(path, sheet_name=0 if sheet is None else sheet, header=None, dtype=object,
+                                 engine=kind)
+        except Exception:
+            raise RecipeError(_unreadable(path))
     return grid.apply(lambda column: column.map(_text)).astype(object)
 
 

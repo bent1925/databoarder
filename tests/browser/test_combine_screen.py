@@ -189,3 +189,21 @@ def test_choosing_the_date_order_updates_the_windows_on_offer(page, tmp_path):
     page.wait_for_selector("#ctiles")
     assert "4 days" in window.inner_text()
 
+
+
+def test_an_excel_file_added_at_step_one_opens_put_them_together(browser, server):
+    """Workbooks often have title rows and totals, so step 1 sends them to the screen that finds the table.
+    An old .xls shows exactly what its .xlsx copy shows."""
+    shown = {}
+    for ext in ("xls", "xlsx"):
+        context = browser.new_context()
+        opened = context.new_page()
+        opened.goto(server)
+        opened.set_input_files("#file", str(ROOT / "tests" / "fixtures" / "excel" / f"campaign_book.{ext}"))
+        opened.wait_for_selector("#c1:not(.hidden)")
+        opened.wait_for_function("!document.querySelector('#cfound').innerText.includes('Reading your files')")
+        assert opened.is_hidden("#fileinfo")
+        shown[ext] = opened.inner_text("#c1").replace(f"campaign_book.{ext}", "campaign_book")
+        context.close()
+    assert "isn't a type" not in shown["xls"] and "4 rows" in shown["xls"]
+    assert shown["xls"] == shown["xlsx"]
