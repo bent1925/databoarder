@@ -45,6 +45,8 @@ def _read_csv_rows(path, delimiter):
 
 ZIP_SIGNATURE = b"PK\x03\x04"                     # .xlsx, .xlsm, .xlsb, .ods
 OLE_SIGNATURE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"   # old .xls, or a workbook locked with a password
+# Web pages and documents saved under a spreadsheet name. Whole tags, not just "<": a column can be named "<18".
+DOCUMENT_SIGNATURES = (b"<!doctype", b"<html", b"<?xml", b"<head", b"<body", b"<table", b"<meta", b"<!--", b"{\\rtf")
 EXCEL_SUFFIXES = (".xlsx", ".xlsm", ".xltx", ".xltm", ".xls", ".xlsb", ".ods")
 TEXT_SUFFIXES = (".csv", ".tsv", ".txt")
 SUPPORTED_TYPES = "Add an Excel file (.xlsx, .xls, .xlsb, .xlsm or .ods) or a .csv, .tsv or .txt file."
@@ -75,7 +77,9 @@ def file_kind(path):
         return "calamine"
     if head.startswith((b"\xff\xfe", b"\xfe\xff")):    # Excel's "Unicode Text": tab-separated, UTF-16
         return "text"
-    if head.lstrip(b"\xef\xbb\xbf \t\r\n").lower().startswith((b"<", b"{\\rtf")):
+    if path.suffix.lower() in TEXT_SUFFIXES:
+        return "text"           # named as text, so read as text, as before: the checks below are for Excel names
+    if head.lstrip(b"\xef\xbb\xbf \t\r\n").lower().startswith(DOCUMENT_SIGNATURES):
         raise RecipeError(f"{path.name} is a web page or document with a spreadsheet name, so it can't be read "
                           f"as a table. {_SAVE_AGAIN}")
     if b"\x00" in head:

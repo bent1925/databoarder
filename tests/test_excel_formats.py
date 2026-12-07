@@ -92,6 +92,32 @@ def test_text_starting_with_a_column_named_pk_is_not_taken_for_a_zip(tmp_path, n
     assert (found[0].columns, found[0].rows) == (["PK", "spend"], 2)
 
 
+@pytest.mark.parametrize("name", ["ages.csv", "ages.xls"])
+def test_text_starting_with_a_column_named_like_a_tag_is_not_taken_for_a_web_page(tmp_path, name):
+    path = tmp_path / name
+    path.write_text("<18,18-65,>65\n10,20,30\n11,21,31\n")
+    assert file_kind(path) == "text"
+    assert inspect_file(path)[0].columns == ["<18", "18-65", ">65"]
+
+
+def test_a_csv_is_only_refused_by_name_checks_when_it_has_an_excel_name(tmp_path):
+    path = tmp_path / "notes.csv"
+    path.write_text("<html> is a column name here,x\n1,2\n3,4\n")
+    assert file_kind(path) == "text"
+    path.rename(tmp_path / "notes.xls")
+    with pytest.raises(RecipeError, match="web page"):
+        file_kind(tmp_path / "notes.xls")
+
+
+@pytest.mark.parametrize("start", [b"<!DOCTYPE html><html>", b"  <html><body>", b"<?xml version='1.0'?><Workbook>",
+                                   b"<table><tr><td>id</td></tr></table>", b"\xef\xbb\xbf<HTML>"])
+def test_real_web_pages_and_xml_are_still_explained(tmp_path, start):
+    path = tmp_path / "export.xls"
+    path.write_bytes(start + b"\n")
+    with pytest.raises(RecipeError, match="web page"):
+        file_kind(path)
+
+
 def test_science_still_explains_a_text_file_with_an_excel_name_that_starts_with_pk():
     out = client.post("/api/science/upload", files={"file": ("keys.xlsx", b"PK,spend\n1,5\n2,7\n", "text/plain")})
     assert out.status_code == 400 and "isn't really an Excel workbook" in out.json()["detail"]
