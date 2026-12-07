@@ -90,8 +90,15 @@ def test_too_many_or_too_large_is_explained(monkeypatch):
 
 def test_unreadable_excel_is_explained():
     pytest.importorskip("openpyxl")
-    response = client.post("/api/sources", files=[("files", ("a.xlsx", b"not a workbook", "application/octet-stream"))])
-    assert response.status_code == 400 and "Couldn't read one of those files" in response.json()["detail"]
+    response = client.post("/api/sources", files=[("files", ("a.xlsx", b"\x00\x01 not a workbook", "application/octet-stream"))])
+    assert response.status_code == 400 and "a.xlsx isn't a spreadsheet" in response.json()["detail"]
+    assert "Save As" in response.json()["detail"]
+
+
+def test_text_saved_with_an_excel_name_is_read_as_text():
+    response = client.post("/api/sources", files=[("files", ("a.xlsx", b"id\tspend\n1\t5\n2\t7\n", "application/octet-stream"))])
+    assert response.status_code == 200, response.text
+    assert ["id", "spend"] in [table["columns"] for table in response.json()["tables"]]
 
 
 def test_preview_works_before_confirming_and_saves_nothing():

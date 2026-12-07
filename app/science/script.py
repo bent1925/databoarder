@@ -44,7 +44,14 @@ if table_sha256(df) != TABLE_SHA256:
 '''
     else:
         load = "df = pd.read_csv(io.BytesIO(raw))\n" + prep_block
-    built = ", ".join(f"{k} {v}" for k, v in versions().items())
+    readers = {}
+    if plan:
+        import openpyxl
+        readers["openpyxl"] = openpyxl.__version__
+        if not data_name.lower().endswith((".xlsx", ".xlsm", ".xltx", ".xltm")):
+            from importlib.metadata import version
+            readers["python-calamine"] = version("python-calamine")
+    built = ", ".join(f"{k} {v}" for k, v in {**versions(), **readers}.items())
     return f'''from __future__ import annotations
 # Databoarder science mode: reproduction script.
 # Put it in the same folder as {data_name}, then run: python this_script.py

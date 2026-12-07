@@ -110,6 +110,20 @@ def guesses(df: pd.DataFrame, plan: Optional[dict] = None) -> dict:
     return out
 
 
+WORKBOOK_TYPES = {".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                  ".xlsm": "application/vnd.ms-excel.sheet.macroEnabled.12",
+                  ".xltx": "application/vnd.openxmlformats-officedocument.spreadsheetml.template",
+                  ".xltm": "application/vnd.ms-excel.template.macroEnabled.12",
+                  ".xls": "application/vnd.ms-excel",
+                  ".xlsb": "application/vnd.ms-excel.sheet.binary.macroEnabled.12",
+                  ".ods": "application/vnd.oasis.opendocument.spreadsheet"}
+
+
+def _is_workbook(raw: bytes) -> bool:
+    """A zip-based workbook (.xlsx, .xlsm, .xlsb, .ods) or an old-style one (.xls)."""
+    return raw.startswith((b"PK\x03\x04", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"))   # full signatures: text can start "PK"
+
+
 def _safe_name(name: str, ext: str = ".csv") -> str:
     """A file name that is safe in a download header and a script."""
     base = re.sub(r"[^A-Za-z0-9._ -]", "_", name.replace("\\", "/").split("/")[-1]).strip(" .") or "data"
@@ -195,10 +209,13 @@ async def upload(file: UploadFile = File(...)):
         raise HTTPException(413, "File is larger than 25 MB.")
     name = file.filename or "data.csv"
     lower = name.lower()
-    if lower.endswith((".xlsx", ".xlsm")):
-        return _store_workbook(raw, _safe_name(name, ".xlsx"))
-    if lower.endswith(".xls"):
-        raise HTTPException(400, "That's the old Excel format (.xls). Open it in Excel and save it as .xlsx, then add it again.")
+    ext = "." + lower.rsplit(".", 1)[-1] if "." in lower else ""
+    if ext in WORKBOOK_TYPES:
+        if not _is_workbook(raw):
+            raise HTTPException(400, f"This file is called {ext} but isn't really an Excel workbook (some programs save "
+                                     "plain text or a web page under an Excel name). Open it in Excel, choose Save "
+                                     "As, pick 'Excel Workbook (.xlsx)', and add the new file.")
+        return _store_workbook(raw, _safe_name(name, ext))
     if lower.endswith(".numbers"):
         raise HTTPException(400, "Numbers files can't be read directly. In Numbers, choose File > Export To > Excel, "
                                  "then add the .xlsx file.")
@@ -217,7 +234,8 @@ def paste(body: PasteBody):
 def download(dataset_id: str):
     """The original file, exactly as added. The reproduction script starts from it."""
     ds = _get(dataset_id)
-    kind = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" if ds.get("workbook") else "text/csv")
+    kind = (WORKBOOK_TYPES.get("." + ds["name"].lower().rsplit(".", 1)[-1], "application/octet-stream")
+            if ds.get("workbook") else "text/csv")
     return Response(ds["raw"], media_type=kind, headers={"Content-Disposition": f'attachment; filename="{ds["name"]}"'})
 
 

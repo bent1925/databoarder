@@ -15,7 +15,8 @@ from typing import Optional
 
 import pandas as pd
 
-from .recipe_ops import RecipeError, freeze, read_grid, read_options, run_recipe, run_steps, table_from_grid
+from .recipe_ops import (RecipeError, freeze, is_workbook, read_grid, read_options, run_recipe, run_steps, sheet_names,
+                         table_from_grid)
 from .schemas import DataRecipe
 
 RUNTIME_SOURCE = Path(__file__).with_name("recipe_ops.py")
@@ -86,10 +87,8 @@ def _found(path: Path, sheet: Optional[str], delimiter: str) -> FoundTable:
 def inspect_file(path: Path) -> list[FoundTable]:
     """One entry for a CSV, and one per sheet for an Excel workbook."""
     path = Path(path)
-    if path.suffix.lower() == ".xlsx":
-        with pd.ExcelFile(path) as workbook:
-            sheets = list(workbook.sheet_names)
-        return [_found(path, sheet, ",") for sheet in sheets]
+    if is_workbook(path):
+        return [_found(path, sheet, ",") for sheet in sheet_names(path)]
     return [_found(path, None, _guess_delimiter(path))]
 
 
@@ -307,6 +306,14 @@ def openpyxl_version() -> str:
         return "(not installed)"
 
 
+def calamine_version() -> str:
+    try:
+        from importlib.metadata import version
+        return version("python-calamine")
+    except Exception:
+        return "(not installed)"
+
+
 def script_block(recipe: DataRecipe, snapshot_name: str = FROZEN_NAME, inputs: Optional[list[dict]] = None,
                  table_sha256: Optional[str] = None, decisions: Optional[list[str]] = None) -> str:
     """A standalone section of Python that rebuilds the frozen table from the original files.
@@ -318,7 +325,8 @@ def script_block(recipe: DataRecipe, snapshot_name: str = FROZEN_NAME, inputs: O
     decided = ("# You decided:\n" + "".join(f"#   - {_one_line(line)}\n" for line in decisions)) if decisions else ""
     return (f"# --- Building the analysis table from the original files ---\n"
             f"# Run this script in a folder that holds the original files.\n{decided}"
-            f"# Excel files were read with openpyxl {openpyxl_version()}.\n{steps}\n\n"
+            f"# Excel files were read with openpyxl {openpyxl_version()} (.xlsx, .xlsm) and python-calamine "
+            f"{calamine_version()} (.xls, .xlsb, .ods).\n{steps}\n\n"
             f"{RUNTIME_SOURCE.read_text()}\n"
             + (f"{_FINGERPRINT_CHECKS}\n" if checked else "\n")
             + f"RECIPE = {pprint.pformat(dumped, sort_dicts=False)}\n\n"

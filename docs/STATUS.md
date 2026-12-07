@@ -3,16 +3,26 @@
 A running note of what we're working on, updated at the end of each work session.
 The full plan is in [plans/data-ingestion.md](plans/data-ingestion.md).
 
-**Last updated:** 2026-11-27
+**Last updated:** 2026-12-06
 
 ## How we work
 
 - **Keep [README.md](../README.md) up to date.** Whenever a change is merged to `main`, check whether the README
   still describes the app correctly. If it doesn't, fix it in the same PR, or in a follow-up straight after.
   (Asked for 2026-11-14, when the README had fallen behind.)
+- **Log every major change in the README's "What's changed" list,** newest first: the date, what changed in a line
+  or two, and the PR link. Do it in the same PR as the change. Status-only PRs don't need a line. (Asked for
+  2026-12-07, for easy visibility into all changes.)
 
 ## Right now
 
+- **Every Excel format is read (merged to `main` in PR #16, 2026-12-07, after three rounds of Codex review).** Ben asked to make reading Excel files of all
+  formats easy. Both the campaign screens and science mode now read `.xlsx`, `.xlsm`, templates, old `.xls`, binary
+  `.xlsb` and OpenDocument `.ods` (new pinned dependency: python-calamine), plus `.tsv`/`.txt` and Excel's UTF-16
+  "Unicode Text". The reader is picked from the file's contents, so an `.xls` that's really tab-separated text is read
+  as text. An Excel file dropped on step 1 opens "Put them together" (which finds title and total rows) instead of
+  being refused. `.xlsx` is still read by openpyxl exactly as before, so earlier reports reproduce unchanged. Test
+  workbooks saved by Excel in each format are in `tests/fixtures/excel/`. 454 tests pass, 14 of them browser tests.
 - **Science mode (merged to `main` in PR #14, 2026-11-27, after two rounds of Codex review).** Ben asked to try a mode for
   scientific analysis, with a more scientific but still playful style and the analyses GraphPad Prism offers. It's a
   separate page at `/science` with a lab-notebook look. The campaign screens are unchanged apart from a link.
